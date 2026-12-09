@@ -40,8 +40,7 @@ def _parse_formvars(environ):
     ):
         content_length = int(environ.get("CONTENT_LENGTH") or 0)
         body = environ["wsgi.input"].read(content_length).decode("utf-8")
-        for key, values in parse_qs(body, keep_blank_values=True).items():
-            fields.setdefault(key, values)
+        fields.update(parse_qs(body, keep_blank_values=True))
     return {key: values[0] for key, values in fields.items()}
 
 

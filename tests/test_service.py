@@ -8,6 +8,7 @@ from werkzeug.test import Client
 
 from TileCache import InvalidTMSRequest
 from TileCache.Service import Service, _parse_formvars, wsgiHandler
+from TileCache.Services.TMS import TMS
 
 
 @pytest.fixture
@@ -60,17 +61,37 @@ def test_wsgi_handler(client: Client):
 
 def test_parse_formvars():
     """Parse query-string and URL-encoded POST parameters."""
+    body = b"type=google&type=second&blank=&force=1&force=2"
     environ = {
-        "QUERY_STRING": "type=google&blank=",
+        "QUERY_STRING": "type=default&type=other&blank=query&query=1&query=2",
         "REQUEST_METHOD": "POST",
         "CONTENT_TYPE": "application/x-www-form-urlencoded; charset=UTF-8",
-        "CONTENT_LENGTH": "9",
-        "wsgi.input": BytesIO(b"force=1&x"),
+        "CONTENT_LENGTH": str(len(body)),
+        "wsgi.input": BytesIO(body),
     }
 
     assert _parse_formvars(environ) == {
         "type": "google",
         "blank": "",
         "force": "1",
-        "x": "",
+        "query": "1",
     }
+
+
+def test_post_formvars_reach_tms(client: Client, monkeypatch):
+    """Pass merged POST and query parameters to TMS."""
+    parsed_fields = {}
+    original_parse = TMS.parse
+
+    def capture_parse(self, fields, path, host):
+        parsed_fields.update(fields)
+        return original_parse(self, fields, path, host)
+
+    monkeypatch.setattr(TMS, "parse", capture_parse)
+    resp = client.post(
+        "/?type=default&query=1",
+        data={"type": "google", "body": "1"},
+    )
+
+    assert resp.status_code == 200
+    assert parsed_fields == {"type": "google", "query": "1", "body": "1"}
