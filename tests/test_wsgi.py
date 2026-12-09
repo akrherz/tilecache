@@ -1,10 +1,11 @@
 """Run some WSGI tests."""
 
 import os
+import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
-from requests_mock import ANY
+import responses
 from werkzeug.test import Client
 
 from TileCache import InvalidTMSRequest
@@ -75,20 +76,29 @@ def test_index_error_invalid_zoom(client):
     assert res.status_code == 422
 
 
-def test_wms_500s(requests_mock, client):
+@responses.activate
+def test_wms_500s(client):
     """Test what happens when two WMS requests fail."""
     # Mock two WMS backend requests to return 404
-    requests_mock.get(ANY, status_code=404)
+    responses.add(
+        responses.GET, re.compile(r"https://iem\.weather\.im.*"), status=404
+    )
     res = client.get("/1.0.0/profit2015/10/279/429.png")
-    assert res.status_code == 503
+    assert res.status_code == 503, res.data
 
 
-def test_wms_failure(requests_mock, client):
+@responses.activate
+def test_wms_failure(client):
     """Test a backend WMS Failure."""
     # Mock two WMS backend requests to return a specific content
-    requests_mock.get(ANY, status_code=200, content=b"..IReadBlock failed at")
+    responses.add(
+        responses.GET,
+        re.compile(r"https://iem\.weather\.im.*"),
+        status=200,
+        body=b"..IReadBlock failed at",
+    )
     res = client.get("/1.0.0/profit2015/10/279/429.png")
-    assert res.status_code == 503
+    assert res.status_code == 503, res.data
 
 
 def test_invalid_goes(client):
