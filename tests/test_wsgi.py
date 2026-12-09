@@ -1,4 +1,4 @@
-"""Run some WSGI tests via wuerkzeug."""
+"""Run some WSGI tests."""
 
 import os
 from datetime import datetime, timedelta, timezone
