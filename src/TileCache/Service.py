@@ -6,8 +6,7 @@ import os
 import sys
 import time
 import traceback
-
-from paste.request import parse_formvars
+from urllib.parse import parse_qs
 
 import TileCache.Cache as Cache
 import TileCache.Layer as Layer
@@ -29,6 +28,20 @@ cfgfiles = (
     os.path.join("..", "tilecache.cfg"),
     "tilecache.cfg",
 )
+
+
+def _parse_formvars(environ):
+    """Parse query and URL-encoded POST parameters from a WSGI request."""
+    fields = parse_qs(environ.get("QUERY_STRING", ""), keep_blank_values=True)
+    if (
+        environ.get("REQUEST_METHOD", "").upper() == "POST"
+        and environ.get("CONTENT_TYPE", "").split(";", 1)[0].strip().lower()
+        == "application/x-www-form-urlencoded"
+    ):
+        content_length = int(environ.get("CONTENT_LENGTH") or 0)
+        body = environ["wsgi.input"].read(content_length).decode("utf-8")
+        fields.update(parse_qs(body, keep_blank_values=True))
+    return {key: values[0] for key, values in fields.items()}
 
 
 def import_module(name):
@@ -199,7 +212,7 @@ def wsgiHandler(environ, start_response, service):
     req_method = environ["REQUEST_METHOD"]
 
     try:
-        fields = parse_formvars(environ)
+        fields = _parse_formvars(environ)
         fmt, image = service.dispatchRequest(
             fields, path_info, req_method, host
         )
