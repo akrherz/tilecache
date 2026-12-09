@@ -2,7 +2,6 @@ dependencies:
  - codecov
  # testing
  - mock
- - paste
  - pymemcache
  - pytest
  - pytest-cov

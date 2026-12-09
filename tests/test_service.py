@@ -1,12 +1,13 @@
 """Tests."""
 
 import os
+from io import BytesIO
 
 import pytest
 from werkzeug.test import Client
 
 from TileCache import InvalidTMSRequest
-from TileCache.Service import Service, wsgiHandler
+from TileCache.Service import Service, _parse_formvars, wsgiHandler
 
 
 @pytest.fixture
@@ -55,3 +56,21 @@ def test_wsgi_handler(client: Client):
     """Exercise API."""
     resp = client.get("/1.0.0/usstates/7/32/49.png")
     assert resp.data[:4] == b"\x89PNG"
+
+
+def test_parse_formvars():
+    """Parse query-string and URL-encoded POST parameters."""
+    environ = {
+        "QUERY_STRING": "type=google&blank=",
+        "REQUEST_METHOD": "POST",
+        "CONTENT_TYPE": "application/x-www-form-urlencoded; charset=UTF-8",
+        "CONTENT_LENGTH": "9",
+        "wsgi.input": BytesIO(b"force=1&x"),
+    }
+
+    assert _parse_formvars(environ) == {
+        "type": "google",
+        "blank": "",
+        "force": "1",
+        "x": "",
+    }
