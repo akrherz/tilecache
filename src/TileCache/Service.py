@@ -1,17 +1,19 @@
 """BSD Licensed, Copyright (c) 2006-2010 TileCache Contributors"""
 
 import configparser
-import email
 import os
 import sys
 import time
 import traceback
+from email.utils import formatdate
 from urllib.parse import parse_qs
 
 import TileCache.Cache as Cache
 import TileCache.Layer as Layer
 from TileCache import (
     BackendWMSFailure,
+    BackendWMSTimeout,
+    BackendWMSUnavailable,
     InvalidTMSRequest,
     OutOfBoundsZoomLevel,
 )
@@ -209,7 +211,17 @@ def wsgiHandler(environ, start_response, service):
         host = "http://" + environ["HTTP_HOST"]
 
     host += environ["SCRIPT_NAME"]
-    req_method = environ["REQUEST_METHOD"]
+    req_method = environ["REQUEST_METHOD"].upper()
+
+    if req_method not in ("GET", "HEAD", "POST"):
+        start_response(
+            "405 Method Not Allowed",
+            [
+                ("Content-Type", "text/plain"),
+                ("Allow", "GET, HEAD, POST"),
+            ],
+        )
+        return [b"Method Not Allowed"]
 
     try:
         fields = _parse_formvars(environ)
@@ -224,13 +236,15 @@ def wsgiHandler(environ, start_response, service):
                 headers.append(
                     (
                         "Expires",
-                        email.utils.formatdate(
+                        formatdate(
                             time.time() + service.cache.expire, False, True
                         ),
                     )
                 )
 
         start_response("200 OK", headers)
+        if req_method == "HEAD":
+            return []
         if service.cache.sendfile and fmt.startswith("image/"):
             return []
         return [image]
@@ -240,14 +254,23 @@ def wsgiHandler(environ, start_response, service):
     except OutOfBoundsZoomLevel as exp:
         status = "422 Unprocessable Entity"
         msg = f"OutOfBoundsZoomLevel: {exp}"
+    except TileCacheFutureException as exp:
+        status = "422 Unprocessable Entity"
+        msg = f"{exp}"
     except TileCacheException as exp:
         status = "404 File Not Found"
         msg = f"An error occurred: {exp}"
     except TileCacheLayerNotFoundException as exp:
         status = "404 File Not Found"
         msg = f"TileCacheLayerNotFoundException: {exp}"
-    except (BackendWMSFailure, TileCacheFutureException) as exp:
+    except BackendWMSTimeout as exp:
+        status = "504 Gateway Timeout"
+        msg = f"{exp}"
+    except BackendWMSUnavailable as exp:
         status = "503 Service Unavailable"
+        msg = f"{exp}"
+    except BackendWMSFailure as exp:
+        status = "502 Bad Gateway"
         msg = f"{exp}"
     except Exception as exp:
         status = "500 Internal Server Error"
@@ -266,4 +289,6 @@ def wsgiHandler(environ, start_response, service):
     start_response(status, [("Content-Type", "text/plain")])
     if isinstance(msg, str):
         msg = msg.encode("utf-8")
+    if req_method == "HEAD":
+        return []
     return [msg]

@@ -5,7 +5,9 @@ import re
 from datetime import datetime, timedelta, timezone
 
 import pytest
+import requests
 import responses
+from urllib3.exceptions import ReadTimeoutError
 from werkzeug.test import Client
 
 from TileCache import InvalidTMSRequest
@@ -29,7 +31,7 @@ def test_future_ridge(client: Client):
     futuredt = datetime.now(timezone.utc) + timedelta(days=1)
     futuredtstr = futuredt.strftime("%Y%m%d%H%M")
     resp = client.get(f"/1.0.0/ridge::KDVN-N0Q-{futuredtstr}/11/384/821.png")
-    assert resp.status_code == 503
+    assert resp.status_code == 422
 
 
 def test_rectifying_ridge_date(client: Client):
@@ -84,6 +86,16 @@ def test_wms_500s(client):
         responses.GET, re.compile(r"https://iem\.weather\.im.*"), status=404
     )
     res = client.get("/1.0.0/profit2015/10/279/429.png")
+    assert res.status_code == 502, res.data
+
+
+@responses.activate
+def test_wms_unavailable(client):
+    """Preserve a temporary unavailability response from the backend."""
+    responses.add(
+        responses.GET, re.compile(r"https://iem\.weather\.im.*"), status=503
+    )
+    res = client.get("/1.0.0/profit2015/10/279/429.png")
     assert res.status_code == 503, res.data
 
 
@@ -98,7 +110,71 @@ def test_wms_failure(client):
         body=b"..IReadBlock failed at",
     )
     res = client.get("/1.0.0/profit2015/10/279/429.png")
-    assert res.status_code == 503, res.data
+    assert res.status_code == 502, res.data
+
+
+def test_wms_timeout(client, monkeypatch):
+    """Return a gateway timeout when the backend request times out."""
+    attempts = 0
+
+    def timeout(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        raise requests.Timeout("backend timed out")
+
+    monkeypatch.setattr(requests, "get", timeout)
+    res = client.get("/1.0.0/profit2015/10/279/429.png")
+    assert res.status_code == 504, res.data
+    assert attempts == 2
+
+
+def test_wms_wrapped_read_timeout(client, monkeypatch):
+    """Treat a wrapped urllib3 read timeout as a gateway timeout."""
+    attempts = 0
+
+    def timeout(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        error = ReadTimeoutError(None, "backend", "read timed out")
+        raise requests.ConnectionError(error)
+
+    monkeypatch.setattr(requests, "get", timeout)
+    res = client.get("/1.0.0/profit2015/10/279/429.png")
+    assert res.status_code == 504, res.data
+    assert attempts == 2
+
+
+def test_wms_connection_failure(client, monkeypatch):
+    """Return a bad gateway when the backend cannot be reached."""
+    attempts = 0
+
+    def fail_connection(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        raise requests.ConnectionError("backend unavailable")
+
+    monkeypatch.setattr(requests, "get", fail_connection)
+    res = client.get("/1.0.0/profit2015/10/279/429.png")
+    assert res.status_code == 502, res.data
+    assert attempts == 2
+
+
+def test_unsupported_method(client: Client):
+    """Reject methods not supported by the tile endpoint."""
+    resp = client.open("/1.0.0/", method="PUT")
+    assert resp.status_code == 405
+    assert resp.headers["Allow"] == "GET, HEAD, POST"
+
+
+@pytest.mark.parametrize("path", ["/1.0.0/", "/1.0.0/unknown/"])
+def test_head_matches_get_without_body(client: Client, path: str):
+    """Return the GET status and headers for HEAD, without a response body."""
+    get_response = client.get(path)
+    head_response = client.open(path, method="HEAD")
+
+    assert head_response.status_code == get_response.status_code
+    assert head_response.headers == get_response.headers
+    assert head_response.data == b""
 
 
 def test_invalid_goes(client):
