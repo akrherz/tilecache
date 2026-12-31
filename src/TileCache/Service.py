@@ -1,11 +1,11 @@
 """BSD Licensed, Copyright (c) 2006-2010 TileCache Contributors"""
 
 import configparser
-import email
 import os
 import sys
 import time
 import traceback
+from email.utils import formatdate
 from urllib.parse import parse_qs
 
 import TileCache.Cache as Cache
@@ -236,7 +236,7 @@ def wsgiHandler(environ, start_response, service):
                 headers.append(
                     (
                         "Expires",
-                        email.utils.formatdate(
+                        formatdate(
                             time.time() + service.cache.expire, False, True
                         ),
                     )
