@@ -12,7 +12,11 @@ from typing import Optional
 # httpx leaks memory for me at least!!!
 import requests
 
-from TileCache import BackendWMSFailure
+from TileCache import (
+    BackendWMSFailure,
+    BackendWMSTimeout,
+    BackendWMSUnavailable,
+)
 
 # setting this to True will exchange more useful error messages
 # for privacy, hiding URLs and error messages.
@@ -76,7 +80,20 @@ class WMS(object):
                 break
             except requests.HTTPError as exc:
                 if attempt == 2:
+                    if (
+                        exc.response is not None
+                        and exc.response.status_code == 503
+                    ):
+                        raise BackendWMSUnavailable(
+                            "WMS service unavailable"
+                        ) from exc
                     raise BackendWMSFailure("WMS image failure") from exc
+            except requests.Timeout as exc:
+                if attempt == 2:
+                    raise BackendWMSTimeout("WMS request timed out") from exc
+            except requests.ConnectionError as exc:
+                if attempt == 2:
+                    raise BackendWMSFailure("WMS connection failure") from exc
         return data
 
     def setBBox(self, box):

@@ -12,6 +12,8 @@ import TileCache.Cache as Cache
 import TileCache.Layer as Layer
 from TileCache import (
     BackendWMSFailure,
+    BackendWMSTimeout,
+    BackendWMSUnavailable,
     InvalidTMSRequest,
     OutOfBoundsZoomLevel,
 )
@@ -209,7 +211,17 @@ def wsgiHandler(environ, start_response, service):
         host = "http://" + environ["HTTP_HOST"]
 
     host += environ["SCRIPT_NAME"]
-    req_method = environ["REQUEST_METHOD"]
+    req_method = environ["REQUEST_METHOD"].upper()
+
+    if req_method not in ("GET", "POST"):
+        start_response(
+            "405 Method Not Allowed",
+            [
+                ("Content-Type", "text/plain"),
+                ("Allow", "GET, POST"),
+            ],
+        )
+        return [b"Method Not Allowed"]
 
     try:
         fields = _parse_formvars(environ)
@@ -240,14 +252,23 @@ def wsgiHandler(environ, start_response, service):
     except OutOfBoundsZoomLevel as exp:
         status = "422 Unprocessable Entity"
         msg = f"OutOfBoundsZoomLevel: {exp}"
+    except TileCacheFutureException as exp:
+        status = "422 Unprocessable Entity"
+        msg = f"{exp}"
     except TileCacheException as exp:
         status = "404 File Not Found"
         msg = f"An error occurred: {exp}"
     except TileCacheLayerNotFoundException as exp:
         status = "404 File Not Found"
         msg = f"TileCacheLayerNotFoundException: {exp}"
-    except (BackendWMSFailure, TileCacheFutureException) as exp:
+    except BackendWMSTimeout as exp:
+        status = "504 Gateway Timeout"
+        msg = f"{exp}"
+    except BackendWMSUnavailable as exp:
         status = "503 Service Unavailable"
+        msg = f"{exp}"
+    except BackendWMSFailure as exp:
+        status = "502 Bad Gateway"
         msg = f"{exp}"
     except Exception as exp:
         status = "500 Internal Server Error"

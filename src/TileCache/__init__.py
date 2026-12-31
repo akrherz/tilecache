@@ -5,6 +5,14 @@ class BackendWMSFailure(Exception):
     """Raised when the backend WMS fails."""
 
 
+class BackendWMSTimeout(BackendWMSFailure):
+    """Raised when the backend WMS request times out."""
+
+
+class BackendWMSUnavailable(BackendWMSFailure):
+    """Raised when the backend WMS reports temporary unavailability."""
+
+
 class InvalidTMSRequest(Exception):
     """Raised when a TMS request is invalid."""
 
