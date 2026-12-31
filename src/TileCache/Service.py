@@ -213,12 +213,12 @@ def wsgiHandler(environ, start_response, service):
     host += environ["SCRIPT_NAME"]
     req_method = environ["REQUEST_METHOD"].upper()
 
-    if req_method not in ("GET", "POST"):
+    if req_method not in ("GET", "HEAD", "POST"):
         start_response(
             "405 Method Not Allowed",
             [
                 ("Content-Type", "text/plain"),
-                ("Allow", "GET, POST"),
+                ("Allow", "GET, HEAD, POST"),
             ],
         )
         return [b"Method Not Allowed"]
@@ -243,6 +243,8 @@ def wsgiHandler(environ, start_response, service):
                 )
 
         start_response("200 OK", headers)
+        if req_method == "HEAD":
+            return []
         if service.cache.sendfile and fmt.startswith("image/"):
             return []
         return [image]
@@ -287,4 +289,6 @@ def wsgiHandler(environ, start_response, service):
     start_response(status, [("Content-Type", "text/plain")])
     if isinstance(msg, str):
         msg = msg.encode("utf-8")
+    if req_method == "HEAD":
+        return []
     return [msg]

@@ -17,6 +17,7 @@ classifiers = [
 dynamic = [ "version" ]
 dependencies = [
   "requests",
+  "urllib3",
 ]
 urls.homepage = "https://github.com/akrherz/tilecache"
 

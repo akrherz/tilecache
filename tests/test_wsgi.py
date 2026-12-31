@@ -7,6 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 import requests
 import responses
+from urllib3.exceptions import ReadTimeoutError
 from werkzeug.test import Client
 
 from TileCache import InvalidTMSRequest
@@ -127,6 +128,22 @@ def test_wms_timeout(client, monkeypatch):
     assert attempts == 2
 
 
+def test_wms_wrapped_read_timeout(client, monkeypatch):
+    """Treat a wrapped urllib3 read timeout as a gateway timeout."""
+    attempts = 0
+
+    def timeout(*args, **kwargs):
+        nonlocal attempts
+        attempts += 1
+        error = ReadTimeoutError(None, "backend", "read timed out")
+        raise requests.ConnectionError(error)
+
+    monkeypatch.setattr(requests, "get", timeout)
+    res = client.get("/1.0.0/profit2015/10/279/429.png")
+    assert res.status_code == 504, res.data
+    assert attempts == 2
+
+
 def test_wms_connection_failure(client, monkeypatch):
     """Return a bad gateway when the backend cannot be reached."""
     attempts = 0
@@ -146,7 +163,18 @@ def test_unsupported_method(client: Client):
     """Reject methods not supported by the tile endpoint."""
     resp = client.open("/1.0.0/", method="PUT")
     assert resp.status_code == 405
-    assert resp.headers["Allow"] == "GET, POST"
+    assert resp.headers["Allow"] == "GET, HEAD, POST"
+
+
+@pytest.mark.parametrize("path", ["/1.0.0/", "/1.0.0/unknown/"])
+def test_head_matches_get_without_body(client: Client, path: str):
+    """Return the GET status and headers for HEAD, without a response body."""
+    get_response = client.get(path)
+    head_response = client.open(path, method="HEAD")
+
+    assert head_response.status_code == get_response.status_code
+    assert head_response.headers == get_response.headers
+    assert head_response.data == b""
 
 
 def test_invalid_goes(client):

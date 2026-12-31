@@ -8,6 +8,7 @@ from urllib.parse import urlencode
 
 # httpx leaks memory for me at least!!!
 import requests
+from urllib3.exceptions import ReadTimeoutError
 
 from TileCache import (
     BackendWMSFailure,
@@ -90,6 +91,12 @@ class WMS(object):
                     raise BackendWMSTimeout("WMS request timed out") from exc
             except requests.ConnectionError as exc:
                 if attempt == 2:
+                    if any(
+                        isinstance(arg, ReadTimeoutError) for arg in exc.args
+                    ):
+                        raise BackendWMSTimeout(
+                            "WMS request timed out"
+                        ) from exc
                     raise BackendWMSFailure("WMS connection failure") from exc
         return data
 
