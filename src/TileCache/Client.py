@@ -2,12 +2,9 @@
 
 # BSD Licensed, Copyright (c) 2006-2010 TileCache Contributors
 
-try:
-    from urllib.parse import urlencode
-except ImportError:
-    from urllib import urlencode
 import time
 from typing import Optional
+from urllib.parse import urlencode
 
 # httpx leaks memory for me at least!!!
 import requests
