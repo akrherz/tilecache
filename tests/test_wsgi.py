@@ -101,7 +101,7 @@ def test_wms_unavailable(client):
 
 @responses.activate
 def test_wms_failure(client):
-    """Test a backend WMS Failure."""
+    """Test a backend WMS that returns non image response."""
     # Mock two WMS backend requests to return a specific content
     responses.add(
         responses.GET,
@@ -110,7 +110,7 @@ def test_wms_failure(client):
         body=b"..IReadBlock failed at",
     )
     res = client.get("/1.0.0/profit2015/10/279/429.png")
-    assert res.status_code == 502, res.data
+    assert res.status_code == 422, res.data
 
 
 def test_wms_timeout(client, monkeypatch):
