@@ -270,7 +270,8 @@ def wsgiHandler(environ, start_response, service):
         status = "503 Service Unavailable"
         msg = f"{exp}"
     except BackendWMSFailure as exp:
-        status = "502 Bad Gateway"
+        # These are likely user errors with a bad LAYER=, etc
+        status = "422 Unprocessable Entity"
         msg = f"{exp}"
     except Exception as exp:
         status = "500 Internal Server Error"

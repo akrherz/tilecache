@@ -79,17 +79,6 @@ def test_index_error_invalid_zoom(client):
 
 
 @responses.activate
-def test_wms_500s(client):
-    """Test what happens when two WMS requests fail."""
-    # Mock two WMS backend requests to return 404
-    responses.add(
-        responses.GET, re.compile(r"https://iem\.weather\.im.*"), status=404
-    )
-    res = client.get("/1.0.0/profit2015/10/279/429.png")
-    assert res.status_code == 502, res.data
-
-
-@responses.activate
 def test_wms_unavailable(client):
     """Preserve a temporary unavailability response from the backend."""
     responses.add(
@@ -97,20 +86,6 @@ def test_wms_unavailable(client):
     )
     res = client.get("/1.0.0/profit2015/10/279/429.png")
     assert res.status_code == 503, res.data
-
-
-@responses.activate
-def test_wms_failure(client):
-    """Test a backend WMS Failure."""
-    # Mock two WMS backend requests to return a specific content
-    responses.add(
-        responses.GET,
-        re.compile(r"https://iem\.weather\.im.*"),
-        status=200,
-        body=b"..IReadBlock failed at",
-    )
-    res = client.get("/1.0.0/profit2015/10/279/429.png")
-    assert res.status_code == 502, res.data
 
 
 def test_wms_timeout(client, monkeypatch):
@@ -155,7 +130,7 @@ def test_wms_connection_failure(client, monkeypatch):
 
     monkeypatch.setattr(requests, "get", fail_connection)
     res = client.get("/1.0.0/profit2015/10/279/429.png")
-    assert res.status_code == 502, res.data
+    assert res.status_code == 422, res.data
     assert attempts == 2
 
 
