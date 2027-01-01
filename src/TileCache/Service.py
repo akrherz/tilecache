@@ -12,6 +12,7 @@ import TileCache.Cache as Cache
 import TileCache.Layer as Layer
 from TileCache import (
     BackendWMSFailure,
+    BackendWMSNonImageResponse,
     BackendWMSTimeout,
     BackendWMSUnavailable,
     InvalidTMSRequest,
@@ -265,6 +266,9 @@ def wsgiHandler(environ, start_response, service):
         msg = f"TileCacheLayerNotFoundException: {exp}"
     except BackendWMSTimeout as exp:
         status = "504 Gateway Timeout"
+        msg = f"{exp}"
+    except BackendWMSNonImageResponse as exp:
+        status = "422 Unprocessable Entity"
         msg = f"{exp}"
     except BackendWMSUnavailable as exp:
         status = "503 Service Unavailable"

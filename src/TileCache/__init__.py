@@ -1,6 +1,10 @@
 """BSD Licensed, Copyright (c) 2006-2010 TileCache Contributors"""
 
 
+class BackendWMSNonImageResponse(Exception):
+    """Raised when the backend WMS returns a response that is not an image."""
+
+
 class BackendWMSFailure(Exception):
     """Raised when the backend WMS fails."""
 

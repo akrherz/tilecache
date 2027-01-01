@@ -12,6 +12,7 @@ from urllib3.exceptions import ReadTimeoutError
 
 from TileCache import (
     BackendWMSFailure,
+    BackendWMSNonImageResponse,
     BackendWMSTimeout,
     BackendWMSUnavailable,
 )
@@ -73,7 +74,7 @@ class WMS(object):
                         f"URL: {self.url()}\nStatus: {resp.status_code}\n"
                         f"Response: \n{resp.text}"
                     )
-                    raise BackendWMSFailure(msg)
+                    raise BackendWMSNonImageResponse(msg)
                 data = resp.content
                 break
             except requests.HTTPError as exc:
