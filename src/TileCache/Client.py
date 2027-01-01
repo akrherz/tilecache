@@ -60,7 +60,9 @@ class WMS(object):
                 # Error if we don't get a 200
                 resp.raise_for_status()
                 # Error if we don't get an image back
-                if resp.headers.get("content-type") != "image/png":
+                if not resp.headers.get("content-type", "").startswith(
+                    "image/"
+                ):
                     # Account for an edge case of Mapserver failing due to
                     # file getting replaced underneath its cached reference
                     if (
